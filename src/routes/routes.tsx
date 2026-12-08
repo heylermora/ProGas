@@ -13,6 +13,7 @@ import EditOrder from 'views/admin/order/edit';
 // Sponsor Imports
 import SponsorsAdmin from 'views/admin/sponsor';
 import SponsorForm from 'views/admin/sponsor/form';
+import Billing from 'views/admin/sponsor/Billing';
 import BusinessCategoriesPage from 'views/admin/sponsor/categories';
 
 // Product Imports
@@ -163,6 +164,7 @@ const routes: RoutesType[] = [
     secondary: true,
     roles: ['admin'],
   },
+  { name: 'Cobros de comercios', layout: '/admin', path: '/sponsor/cobros', component: Billing, secondary: true, fullLayout: true, roles: ['admin'] },
   { name: 'Orden de la vista pública', layout: '/admin', path: '/sponsor/order', component: MallOrderEditor, secondary: true, fullLayout: true, roles: ['admin'] },
   { name: 'Categorías de comercios', layout: '/admin', path: '/sponsor/categories', component: BusinessCategoriesPage, secondary: true, fullLayout: true, roles: ['admin'] },
   // PRODUCTS

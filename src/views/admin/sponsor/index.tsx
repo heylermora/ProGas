@@ -108,6 +108,7 @@ export default function SponsorsAdmin() {
         action={<Flex gap={2} wrap="wrap">
           <Button as={RLink} to="/admin/sponsor/new" leftIcon={<MdAdd />} colorScheme="brand" borderRadius="full">Nuevo patrocinador</Button>
           <PromotionRequests />
+          <Button as={RLink} to="/admin/sponsor/cobros" variant="outline">Cobros</Button>
           <TableExport filename="Comercios" columns={columns} matched={visibleBusinesses.length} rows={exportRows} categoryOptions disabled={loading}
             scope={`${selectedCategory ? 'Categoría ' + selectedCategory : 'Todas las categorías'}${searchTerm ? ' · Búsqueda «' + query.trim() + '»' : ''}`} />
         </Flex>}

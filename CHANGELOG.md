@@ -6,6 +6,8 @@ Reglas de versiones y publicación: [VERSIONAMIENTO.md](VERSIONAMIENTO.md).
 
 ### Agregado
 
+- Registro administrativo de cobros mensuales y anuales y confirmación manual de pagos de comercios.
+
 - Cantón y distrito en los negocios del directorio. El mapa y la vista sencilla agrupan los comercios por zona.
 
 - Página pública «Qué es Ulà», con el origen del nombre y las formas de participar.
