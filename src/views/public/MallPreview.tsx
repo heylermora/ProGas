@@ -1,3 +1,4 @@
+import { businessZone } from 'utils/businessZones';
 import { sponsorLinks } from 'utils/sponsor';
 import { SocialLinksRow } from 'components/social/SocialLink';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -112,6 +113,7 @@ export default function MallPreview({ compact = false, embedded = false }: MallP
                 <Flex w="100%" h={{ base: '56px', md: '76px' }} flexShrink={0} align="center" justify="center">
                   {business.logoUrl ? <Image src={business.logoUrl} alt="" draggable={false} w="100%" h="100%" objectFit="contain" /> : <Icon as={MdStorefront} boxSize="36px" color="brand.500" />}
                 </Flex>
+                {businessZone(business) && <Text fontSize="10px" lineHeight="short" noOfLines={2}>{businessZone(business)}</Text>}
                 <Text w="100%" minH="32px" fontWeight="700" fontSize={{ base: '12px', md: 'sm' }} noOfLines={2} lineHeight="1.35" overflowWrap="normal" wordBreak="normal">{business.name || 'Negocio local'}</Text>
               </Flex>;
             })}

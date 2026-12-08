@@ -11,6 +11,8 @@ export const DEFAULT_BUSINESS_CATEGORY: BusinessCategory = 'Otros';
 export type SponsorType = 'VIP' | 'Premium' | 'General';
 
 interface SponsorItem {
+  canton?: string;
+  district?: string;
   id: string;
   name: string;
   type?: SponsorType;

@@ -1,3 +1,4 @@
+import { serviceAreaLocations } from 'data/costaRicaLocations';
 import { sponsorCategories } from 'utils/sponsorCategories';
 import { Alert, AlertIcon, Box, Button, Image, Checkbox, CheckboxGroup, Input, InputGroup, InputLeftAddon, SimpleGrid, Stack, Switch, Text, Textarea } from '@chakra-ui/react';
 import Card from 'components/card/Card';
@@ -21,7 +22,9 @@ import { onlyDigits } from 'utils/phone';
 
 type SponsorFormState = SponsorDetails;
 type FormProps = { publicSubmission?: boolean; request?: PromotionRequest; onReviewed?: () => void };
-const empty: SponsorFormState = { name: '', category: DEFAULT_BUSINESS_CATEGORY, active: true, order: 1, logoUrl: '', videoUrl: '', links: [], socialLinks: {}, description: '', coordinates: '', mapsUrl: '', wazeUrl: '', directions: '' };
+const cantons = serviceAreaLocations['San José'];
+
+const empty: SponsorFormState = { canton: '', district: '', name: '', category: DEFAULT_BUSINESS_CATEGORY, active: true, order: 1, logoUrl: '', videoUrl: '', links: [], socialLinks: {}, description: '', coordinates: '', mapsUrl: '', wazeUrl: '', directions: '' };
 
 export default function SponsorForm({ publicSubmission, request, onReviewed }: FormProps = {}) {
   const { categories } = useCategories('sponsors');
@@ -72,6 +75,12 @@ export default function SponsorForm({ publicSubmission, request, onReviewed }: F
   const save = async (approve = false) => {
     if (pending.current || saving || loading || loadError || readingLogo) return;
     const nextErrors: Record<string, string> = {};
+    const canton = sponsor.canton?.trim() || '';
+    const district = sponsor.district?.trim() || '';
+    if (!id || canton || district) {
+      if (!canton) nextErrors.canton = 'Indique el cantón.';
+      if (!district) nextErrors.district = 'Indique el distrito.';
+    }
     if (!normalizeBusinessName(sponsor.name)) nextErrors.name = BUSINESS_NAME_REQUIRED;
     if (!sponsorCategories(sponsor).length) nextErrors.categories = 'Seleccione al menos una categoría específica.';
     if ((publicSubmission || request) && !/^\d{8}$/.test(onlyDigits(contactPhone))) nextErrors.contactPhone = 'Ingrese un teléfono de Costa Rica de 8 dígitos.';
@@ -90,7 +99,7 @@ export default function SponsorForm({ publicSubmission, request, onReviewed }: F
     setSaving(true);
     setMessage('');
     try {
-      const payload = { ...sponsor, name: (sponsor.name || '').trim(), description: (sponsor.description || '').trim(), coordinates: (sponsor.coordinates || '').trim(), directions: (sponsor.directions || '').trim(), mapsUrl: (sponsor.mapsUrl || '').trim(), wazeUrl: (sponsor.wazeUrl || '').trim(),
+      const payload = { ...sponsor, canton, district, name: (sponsor.name || '').trim(), description: (sponsor.description || '').trim(), coordinates: (sponsor.coordinates || '').trim(), directions: (sponsor.directions || '').trim(), mapsUrl: (sponsor.mapsUrl || '').trim(), wazeUrl: (sponsor.wazeUrl || '').trim(),
         socialLinks: Object.fromEntries(Object.entries(sponsor.socialLinks || {}).map(([key, value]) => [key, value.trim()])),
         links: sponsorLinks(sponsor), videoUrl: (sponsor.videoUrl || '').trim() };
       if (publicSubmission) {
@@ -161,10 +170,25 @@ export default function SponsorForm({ publicSubmission, request, onReviewed }: F
                 <Stack spacing={3}>{sponsor.links.map((link, index) => <FormField key={index} label={`Enlace existente ${index + 1}`}><Input value={link} onChange={event => set('links', sponsor.links.map((value, i) => i === index ? event.target.value : value))} /></FormField>)}</Stack>
               </ModalSection>}
           </FormSection>
-          <FormSection title="Ubicación y cómo llegar">
-              <SponsorLocationFields value={sponsor} errors={errors}
-                onChange={location => setSponsor(previous => ({ ...previous, ...location }))} />
+          <FormSection title="Zona del negocio" description="El cantón y distrito se mostrarán debajo del logo.">
+            <SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+              <FormField label="Cantón" isRequired={!id} error={errors.canton}>
+                <Input list="sponsor-cantons" maxLength={100} value={sponsor.canton} onChange={event => {
+                  const canton = event.target.value;
+                  setSponsor(previous => ({ ...previous, canton, district: '' }));
+                }} />
+              </FormField>
+              <datalist id="sponsor-cantons">{Object.keys(cantons).map(canton => <option key={canton} value={canton} />)}</datalist>
+              <FormField label="Distrito" isRequired={!id} error={errors.district}>
+                <Input list="sponsor-districts" maxLength={100} value={sponsor.district} onChange={event => set('district', event.target.value)} />
+              </FormField>
+              <datalist id="sponsor-districts">{Object.keys(cantons[sponsor.canton?.trim()] || {}).map(district => <option key={district} value={district} />)}</datalist>
+            </SimpleGrid>
           </FormSection>
+          {!publicSubmission && <FormSection title="Cómo llegar">
+            <SponsorLocationFields value={sponsor} errors={errors}
+              onChange={location => setSponsor(previous => ({ ...previous, ...location }))} />
+          </FormSection>}
           <FormSection title="Video promocional" description="Opcional. Pegue un enlace de YouTube o Vimeo.">
               {sponsor.videoUrl?.startsWith('data:video') ? <Text fontSize="sm">Se conserva el video cargado anteriormente. Para reemplazarlo, quite el video y pegue un enlace.</Text> :
                 <FormField label="Enlace del video" help="Enlace público que abra sin iniciar sesión." error={errors.video}>

@@ -7,9 +7,17 @@ import SponsorForm from './form';
 jest.mock('hooks/useCategories', () => ({ __esModule: true, default: () => ({ categories: ['Otros', 'Tiendas'] }) }));
 jest.mock('services/SponsorService', () => ({ __esModule: true, default: { create: jest.fn(), edit: jest.fn(), get: jest.fn(), nextOrder: jest.fn() } }));
 
-const showForm = (path = '/admin/sponsor/new') => render(<ChakraProvider><MemoryRouter initialEntries={[path]}>
-  <Route path="/admin/sponsor/new" component={SponsorForm} /><Route path="/admin/sponsor/edit/:id" component={SponsorForm} />
-</MemoryRouter></ChakraProvider>);
+const fillZone = () => {
+  fireEvent.change(screen.getByLabelText(/^Cantón/), { target: { value: 'Acosta' } });
+  fireEvent.change(screen.getByLabelText(/^Distrito/), { target: { value: 'Palmichal' } });
+};
+
+const showForm = (path = '/admin/sponsor/new') => {
+  render(<ChakraProvider><MemoryRouter initialEntries={[path]}>
+    <Route path="/admin/sponsor/new" component={SponsorForm} /><Route path="/admin/sponsor/edit/:id" component={SponsorForm} />
+  </MemoryRouter></ChakraProvider>);
+  if (path.endsWith('/new')) fillZone();
+};
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -147,11 +155,15 @@ it('requires a contact phone and sends the public form to the review queue', asy
   fireEvent.change(screen.getByLabelText(/Nombre del negocio/), { target: { value: 'Comercio nuevo' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Quiero promocionar mi negocio' }));
   expect(await screen.findByText('Ingrese un teléfono de Costa Rica de 8 dígitos.')).toBeTruthy();
+  expect(screen.getByText('Indique el cantón.')).toBeTruthy();
+  expect(screen.getByText('Indique el distrito.')).toBeTruthy();
+  expect(screen.queryByLabelText('Señas del negocio')).toBeNull();
   expect(submit).not.toHaveBeenCalled();
+  fillZone();
   fireEvent.change(screen.getByLabelText(/Teléfono de contacto/), { target: { value: '8888-7777' } });
   fireEvent.submit(screen.getByRole('form', { name: 'Quiero promocionar mi negocio' }));
   expect(await screen.findByText(/Está en revisión para aprobación/)).toBeTruthy();
-  expect(submit).toHaveBeenCalledWith('request-1', expect.objectContaining({ name: 'Comercio nuevo', links: [] }), '88887777');
+  expect(submit).toHaveBeenCalledWith('request-1', expect.objectContaining({ name: 'Comercio nuevo', canton: 'Acosta', district: 'Palmichal', links: [] }), '88887777');
   expect(SponsorService.create).not.toHaveBeenCalled();
   jest.restoreAllMocks();
 });

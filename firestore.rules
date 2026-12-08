@@ -43,8 +43,10 @@ service cloud.firestore {
         let social = sponsor.socialLinks;
         return sponsor.keys().hasOnly(['name', 'category', 'categories', 'categoryId', 'categoryIds',
           'active', 'order', 'logoUrl', 'videoUrl', 'links', 'socialLinks', 'description', 'coordinates', 'mapsUrl',
-          'wazeUrl', 'directions'])
+          'wazeUrl', 'directions', 'canton', 'district'])
           && sponsor.name is string && sponsor.name.trim().size() > 0 && sponsor.name.size() <= 200
+          && sponsor.canton is string && sponsor.canton.trim().size() > 0 && sponsor.canton.size() <= 100
+          && sponsor.district is string && sponsor.district.trim().size() > 0 && sponsor.district.size() <= 100
           && sponsor.category is string && sponsor.category.size() <= 200
           && sponsor.get('categories', []) is list && sponsor.get('categories', []).size() <= 100
           && sponsor.get('categoryId', '') == '' && sponsor.get('categoryIds', []) == []

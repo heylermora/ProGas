@@ -23,7 +23,7 @@ import TableExport from 'components/dataDisplay/TableExport';
 import PromotionRequests from './PromotionRequests';
 import { sponsorLinks } from 'utils/sponsor';
 
-const columns = ['Negocio', 'Categorías', 'Estado', 'Descripción', 'Contacto y redes', 'Ubicación', 'Google Maps', 'Waze', 'Indicaciones', 'Video'];
+const columns = ['Negocio', 'Categorías', 'Estado', 'Descripción', 'Contacto y redes', 'Cantón', 'Distrito', 'Ubicación', 'Google Maps', 'Waze', 'Indicaciones', 'Video'];
 
 
 export default function SponsorsAdmin() {
@@ -57,13 +57,13 @@ export default function SponsorsAdmin() {
 
   const searchTerm = query.trim().toLocaleLowerCase('es');
   const visibleBusinesses = (selectedCategory ? sponsorsByCategory[selectedCategory] || [] : sponsors)
-    .filter(sponsor => !searchTerm || [sponsor.name, sponsor.description, ...sponsorCategories(sponsor)]
+    .filter(sponsor => !searchTerm || [sponsor.name, sponsor.description, sponsor.canton, sponsor.district, ...sponsorCategories(sponsor)]
       .some(value => String(value || '').toLocaleLowerCase('es').includes(searchTerm)));
   const exportRows = (split: boolean) => visibleBusinesses.flatMap(sponsor => {
     const categories = sponsorCategories(sponsor);
     const cells = [
       sponsor.active ? 'Visible' : 'Oculto', sponsor.description || '', sponsorLinks(sponsor).join(' | '),
-      sponsor.coordinates || '', sponsor.mapsUrl || '', sponsor.wazeUrl || '', sponsor.directions || '',
+      sponsor.canton || '', sponsor.district || '', sponsor.coordinates || '', sponsor.mapsUrl || '', sponsor.wazeUrl || '', sponsor.directions || '',
       sponsor.videoUrl?.startsWith('data:') ? 'Video adjunto' : sponsor.videoUrl || '',
     ];
     const categoryCells = split && categories.length ? categories : [categories.join(' | ')];

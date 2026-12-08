@@ -114,6 +114,21 @@ describe('VirtualMall flight navigation', () => {
     expect(screen.getAllByRole('button', { name: /Abrir ficha de/ })).toHaveLength(8);
   });
 
+  it('shows separate geographic sectors and the zone beneath each business logo', async () => {
+    (SponsorService.getAll as jest.Mock).mockResolvedValue([
+      { id: 'p', name: 'Negocio Palmichal', canton: 'Acosta', district: 'Palmichal', category: 'Restaurantes/Sodas', active: true, logoUrl: '/logo.png', links: [] },
+      { id: 'g', name: 'Negocio Guaitil', canton: 'Acosta', district: 'Guaitil', category: 'Restaurantes/Sodas', active: true, logoUrl: '/logo.png', links: [] },
+    ]);
+    renderMall();
+    fireEvent.click(await screen.findByRole('button', { name: /Entrar a Alimentos \/ Bebidas/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar a Restaurantes/Sodas, 2 negocios' }));
+    const guaitil = screen.getByRole('button', { name: 'Abrir ficha de Negocio Guaitil' });
+    expect(within(guaitil).getByText('Acosta · Guaitil')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Abrir ficha de Negocio Palmichal' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ruta: siguiente' }));
+    expect(within(screen.getByRole('button', { name: 'Abrir ficha de Negocio Palmichal' })).getByText('Acosta · Palmichal')).toBeTruthy();
+  });
+
   it('moves the astronaut to the selected station and remembers exploration during the visit', async () => {
     (SponsorService.getAll as jest.Mock).mockResolvedValue([1, 2].map((id) => ({
       id: String(id), name: `Negocio ${id}`, category: 'Restaurantes/Sodas', active: true, order: id, logoUrl: '', links: [],

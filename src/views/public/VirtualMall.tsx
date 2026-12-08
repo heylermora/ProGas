@@ -1,3 +1,4 @@
+import { businessZone, groupBusinessesByZone } from 'utils/businessZones';
 import { UlaContainer } from 'components/brand/UlaResources';
 import useMallReorder from 'hooks/useMallReorder';
 import { sponsorCategories, hasSponsorCategory } from 'utils/sponsorCategories';
@@ -191,11 +192,17 @@ function Mall({ editing = false }: { editing?: boolean }) {
   const categoryBusinesses = orderedBusinesses.filter(business => hasSponsorCategory(business, selectedCategory));
   const reorderBusiness = useMallReorder(businessScope, categoryBusinesses.map(item => item.id), changeOrder);
   const linkedId = new URLSearchParams(location.search).get('business');
-  const linkedSector = Math.floor(categoryBusinesses.findIndex(item => item.id === linkedId) / BUSINESSES_PER_SECTOR);
+  const zoneGroups = editing ? [{ zone: '', businesses: categoryBusinesses }] : groupBusinessesByZone(categoryBusinesses);
+  const sectors = zoneGroups.flatMap(({ zone, businesses }) =>
+    Array.from({ length: Math.ceil(businesses.length / BUSINESSES_PER_SECTOR) }, (_, index) => ({
+      zone, businesses: businesses.slice(index * BUSINESSES_PER_SECTOR, (index + 1) * BUSINESSES_PER_SECTOR),
+    })));
+  const linkedSector = sectors.findIndex(sector => sector.businesses.some(item => item.id === linkedId));
   useEffect(() => { if (linkedSector >= 0) setBusinessSector(linkedSector); }, [linkedSector]);
   const selectedBusiness = categoryBusinesses.find((business) => business.id === selectedBusinessId);
-  const businessSectorCount = Math.max(1, Math.ceil(categoryBusinesses.length / BUSINESSES_PER_SECTOR));
-  const visibleBusinesses = categoryBusinesses.slice(businessSector * BUSINESSES_PER_SECTOR, (businessSector + 1) * BUSINESSES_PER_SECTOR);
+  const businessSectorCount = Math.max(1, sectors.length);
+  const visibleSector = sectors[Math.min(businessSector, businessSectorCount - 1)];
+  const visibleBusinesses = visibleSector?.businesses || [];
   const arrivedBusiness = arrivedBusinessId === selectedBusinessId ? selectedBusiness : undefined;
   const selectedCategoryIndex = categories.indexOf(selectedCategory);
   const categoryIcon = settings.icons[selectedCategory] || '🏪';
@@ -248,7 +255,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
       {editing && <Flex gap={3} align="center" flexWrap="wrap" mb={4}>
         <Prompt when={dirty} message="Tenés cambios sin guardar. ¿Querés salir?" />
         <Button as={Link} to="/admin/sponsor/index" variant="outline">Patrocinadores</Button>
-        <Text flex="1" minW="180px">Arrastrá las estaciones o usá Alt y las flechas. Para cambiar de sector, arrastrá sobre una flecha del mapa. El orden se publica al guardar.</Text>
+        <Text flex="1" minW="180px">Arrastrá las estaciones o usá Alt y las flechas. Para cambiar de sector, arrastrá sobre una flecha del mapa. Al guardar, el orden se aplica entre negocios de una misma zona.</Text>
         {orderStatus === 'error' && <Button onClick={loadOrder}>Reintentar carga del orden</Button>}
         <Button colorScheme="brand" onClick={saveOrder} isLoading={saving} isDisabled={!dirty || orderStatus !== 'ready'}>Guardar</Button>
       </Flex>}
@@ -291,7 +298,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
                 {!selectedCategory ? (
                   <CategoryMap reorder={changeOrder ? reorderCategory : undefined} categoryKey={mapCategoryKey} icons={icons} categories={mapCategories} onBack={group ? returnToGalaxy : undefined} businesses={group ? activeBusinesses : activeBusinesses.flatMap(business => settings.groups.filter(item => sponsorCategories(business).some(category => item.categories.includes(category))).map(item => ({ ...business, category: item.name, categories: [item.name] })))} mobileSector={mobileSector} onSectorChange={setMobileSector} onSelect={enterCategory} />
                 ) : (
-                  <BusinessMap reorder={changeOrder ? reorderBusiness : undefined} orderedIds={categoryBusinesses.map(item => item.id)} businesses={visibleBusinesses} totalBusinesses={categoryBusinesses.length} category={selectedCategory} categoryIcon={categoryIcon} selectedId={selectedBusinessId} visitedIds={visitedBusinessIds} sector={businessSector} sectorCount={businessSectorCount} onSectorChange={changeBusinessSector} onSelect={selectBusiness} />
+                  <BusinessMap zone={visibleSector?.zone} reorder={changeOrder ? reorderBusiness : undefined} orderedIds={categoryBusinesses.map(item => item.id)} businesses={visibleBusinesses} totalBusinesses={categoryBusinesses.length} category={selectedCategory} categoryIcon={categoryIcon} selectedId={selectedBusinessId} visitedIds={visitedBusinessIds} sector={businessSector} sectorCount={businessSectorCount} onSectorChange={changeBusinessSector} onSelect={selectBusiness} />
                 )}
                 <Astronaut hasBackControl={Boolean(group)} selectedCategory={selectedCategory} selectedCategoryIndex={selectedCategoryIndex} selectedBusiness={selectedBusiness} businesses={visibleBusinesses} travelling={Boolean(selectedBusiness && !arrivedBusiness)} />
               </Box>
@@ -337,7 +344,7 @@ function SimpleMall({ categories, businesses, selectedCategory, onCategory, sear
   const surface = useColorModeValue('white', 'navy.800');
   const term = search.trim().toLocaleLowerCase('es');
   const visible = businesses.filter((business) => (!selectedCategory || hasSponsorCategory(business, selectedCategory))
-    && (!term || [business.name, business.description, ...sponsorCategories(business)].some((value) => String(value || '').toLocaleLowerCase('es').includes(term))));
+    && (!term || [business.name, business.description, businessZone(business), ...sponsorCategories(business)].some((value) => String(value || '').toLocaleLowerCase('es').includes(term))));
   return (
     <Box bg={surface} borderRadius={{ base: '22px', md: '30px' }} p={{ base: '18px', md: '26px' }} boxShadow="lg">
       <Stack spacing="20px">
@@ -345,15 +352,28 @@ function SimpleMall({ categories, businesses, selectedCategory, onCategory, sear
         <Input aria-label="Buscar negocio" size="lg" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Buscar negocio o servicio" />
         {categories.length > 0 && <Flex align="center" gap={3}><UlaContainer aria-hidden="true"><Icon as={MdViewList} boxSize={5} /></UlaContainer><Box flex="1"><SearchableCategorySelect preserveOrder categories={categories} value={selectedCategory} onChange={onCategory} /></Box></Flex>}
         <Text fontWeight="700">{visible.length} {visible.length === 1 ? 'negocio encontrado' : 'negocios encontrados'}</Text>
-        {visible.length ? <SimpleGrid columns={{ base: 1, md: 2 }} spacing="14px">{visible.map((business) => {
+        {visible.length ? groupBusinessesByZone(visible).map(({ zone, businesses }) => <Stack as="section" key={zone} spacing={3}>
+          <Heading as="h3" size="md">{zone || 'Zona sin registrar'}</Heading>
+          <SimpleGrid columns={{ base: 1, md: 2 }} spacing="14px">{businesses.map((business) => {
           const links = sponsorLinks(business);
           return <Box key={business.id} border="1px solid" borderColor={border} borderRadius="20px" p={{ base: '16px', md: '18px' }}>
-            <Flex gap="14px" align="center"><Flex w="64px" h="64px" borderRadius="16px" bg="gray.50" align="center" justify="center" p="8px" flexShrink={0}>{business.logoUrl ? <Image src={business.logoUrl} alt={`Logo de ${business.name || 'negocio'}`} maxW="100%" maxH="100%" objectFit="contain" /> : <Icon as={MdStorefront} boxSize="30px" color="brand.500" />}</Flex><Box minW={0}><Heading fontSize="lg">{business.name || 'Negocio local'}</Heading><Flex mt="5px" gap={1} wrap="wrap">{sponsorCategories(business).map(category => <Badge key={category} colorScheme="purple" whiteSpace="normal">{category}</Badge>)}</Flex></Box></Flex>
+            <Flex gap="14px" align="center">
+              <Stack spacing={1} align="center" w="96px" flexShrink={0}>
+                <Flex boxSize="64px" borderRadius="16px" bg="gray.50" align="center" justify="center" p="8px">
+                  {business.logoUrl ? <Image src={business.logoUrl} alt={`Logo de ${business.name || 'negocio'}`} maxW="100%" maxH="100%" objectFit="contain" /> : <Icon as={MdStorefront} boxSize="30px" color="brand.500" />}
+                </Flex>
+                {businessZone(business) && <Text fontSize="xs" align="center" color={muted}>{businessZone(business)}</Text>}
+              </Stack>
+              <Box minW={0}>
+                <Heading fontSize="lg">{business.name || 'Negocio local'}</Heading>
+                <Flex mt="5px" gap={1} wrap="wrap">{sponsorCategories(business).map(category => <Badge key={category} colorScheme="purple" whiteSpace="normal">{category}</Badge>)}</Flex>
+              </Box>
+            </Flex>
             {business.description && <Text color={muted} fontSize="sm" lineHeight="1.6" mt="12px">{business.description}</Text>}
             <SponsorLocation sponsor={business} />
             {links.length > 0 && <SocialLinksRow links={links} businessId={business.id} source="mall" label={`Redes sociales de ${business.name}`} />}
           </Box>;
-        })}</SimpleGrid> : <Box textAlign="center" py="40px"><Icon as={MdStorefront} boxSize="42px" color="gray.300" /><Text fontWeight="800" mt="10px">No encontramos negocios</Text><Text color={muted}>Probá con otra categoría o borrá la búsqueda.</Text></Box>}
+        })}</SimpleGrid></Stack>) : <Box textAlign="center" py="40px"><Icon as={MdStorefront} boxSize="42px" color="gray.300" /><Text fontWeight="800" mt="10px">No encontramos negocios</Text><Text color={muted}>Probá con otra categoría o borrá la búsqueda.</Text></Box>}
       </Stack>
     </Box>
   );
@@ -403,12 +423,12 @@ function CategoryMap({ icons, categories, businesses, mobileSector, onSectorChan
   );
 }
 
-function BusinessMap({ businesses, totalBusinesses, category, categoryIcon, selectedId, visitedIds, sector, sectorCount, onSectorChange, onSelect, reorder, orderedIds }: { orderedIds: string[]; reorder?: (id: string) => React.ButtonHTMLAttributes<HTMLButtonElement>; businesses: SponsorItem[]; totalBusinesses: number; category: string; categoryIcon: string; selectedId?: string; visitedIds: string[]; sector: number; sectorCount: number; onSectorChange: (sector: number) => void; onSelect: (id: string, trigger: HTMLButtonElement) => void }) {
+function BusinessMap({ zone, businesses, totalBusinesses, category, categoryIcon, selectedId, visitedIds, sector, sectorCount, onSectorChange, onSelect, reorder, orderedIds }: { zone?: string; orderedIds: string[]; reorder?: (id: string) => React.ButtonHTMLAttributes<HTMLButtonElement>; businesses: SponsorItem[]; totalBusinesses: number; category: string; categoryIcon: string; selectedId?: string; visitedIds: string[]; sector: number; sectorCount: number; onSectorChange: (sector: number) => void; onSelect: (id: string, trigger: HTMLButtonElement) => void }) {
   return (
     <>
       <Stack position="absolute" top="12px" left="16px" right="16px" align="flex-start" spacing="10px" zIndex={6}>
         <Flex w="100%" gap="6px" align="center" justify="space-between" aria-label={`${totalBusinesses} negocios en esta zona`}>
-          <Text color="white" fontWeight="800" fontSize="xs" noOfLines={1}>{categoryIcon} {category}</Text>
+          <Text color="white" fontWeight="800" fontSize="xs" noOfLines={1}>{categoryIcon} {zone || category}</Text>
           <Badge flexShrink={0} bg="rgba(103,232,249,.12)" color="cyan.100" borderRadius="full" px="8px" fontSize="9px">{businesses.filter((business) => visitedIds.includes(business.id)).length} / {businesses.length} EXPLORADAS</Badge>
         </Flex>
       </Stack>
@@ -427,9 +447,10 @@ function BusinessMap({ businesses, totalBusinesses, category, categoryIcon, sele
           return (
             <Button key={business.id} {...reorder?.(business.id)} cursor={reorder ? "grab" : undefined} style={reorder ? { touchAction: "none" } : undefined} aria-label={`Abrir ficha de ${business.name || 'negocio'}`} position={{ base: 'relative', md: 'absolute' }} left={{ base: 'auto', md: `${left}%` }} top={{ base: 'auto', md: `${top * .68 + 16}%` }} transform={{ base: 'none', md: 'translate(-50%, -50%)' }} gridColumn={businesses.length % 2 === 1 && index === businesses.length - 1 ? '1 / -1' : undefined} justifySelf="center" w={{ base: businesses.length === 1 ? '180px' : 'min(100%, 150px)', md: '116px' }} h={{ base: '112px', md: '104px' }} minW="0" p="6px" variant="unstyled" bg={selected ? 'cyan.100' : 'white'} color="navy.800" border="2px solid" borderColor={selected ? 'cyan.300' : visited ? 'purple.300' : 'white'} borderRadius="30%" boxShadow={selected ? '0 0 0 3px rgba(103,232,249,.25), 0 0 20px #67E8F9' : '0 0 0 4px rgba(167,139,250,.12), 0 10px 25px rgba(0,0,0,.3)'} animation={selected ? `${stationArrival} .7s ease-out` : undefined} onClick={(event) => onSelect(business.id, event.currentTarget)} display="flex" flexDirection="column" alignItems="center" justifyContent="center" zIndex={2} _hover={{ bg: 'cyan.50' }} _focusVisible={{ outline: '3px solid', outlineColor: 'cyan.200', outlineOffset: '4px' }}>
               {reorder && <Icon as={MdDragIndicator} position="absolute" top={1} left={1} boxSize={5} />}
-              <Flex w="100%" h={{ base: '78px', md: '70px' }} align="center" justify="center">
+              <Flex w="100%" h={businessZone(business) ? { base: '57px', md: '48px' } : { base: '78px', md: '70px' }} align="center" justify="center">
                 {business.logoUrl ? <Image src={business.logoUrl} alt="" draggable={false} w="100%" h="100%" objectFit="contain" /> : <Icon as={MdStorefront} boxSize="48px" color="brand.500" />}
               </Flex>
+              {businessZone(business) && <Text w="100%" noOfLines={2} whiteSpace="normal" fontSize="9px" lineHeight="1.1">{businessZone(business)}</Text>}
               {business.name && <Text mt="4px" w="100%" noOfLines={1} fontSize={{ base: '11px', md: '12px' }} fontWeight="900">{business.name}</Text>}
             </Button>
           );
@@ -482,9 +503,12 @@ function BusinessDossier({ business, isOpen, finalFocusRef, contactLinks, onClos
       appearance="media"
       placement="station"
       title={<Flex align="center" gap="14px" pr="4px">
+        <Stack spacing={1} align="center" maxW="120px" flexShrink={0}>
         <Flex boxSize="80px" flexShrink={0} bg="white" borderRadius="20px" p="6px" align="center" justify="center">
           {business.logoUrl ? <Image src={business.logoUrl} alt={`Logo de ${business.name || 'negocio'}`} w="100%" h="100%" objectFit="contain" /> : <Icon as={MdStorefront} boxSize="44px" color="brand.500" />}
         </Flex>
+        {businessZone(business) && <Text fontSize="xs" align="center" fontWeight="500">{businessZone(business)}</Text>}
+        </Stack>
         <Text minW="0" overflowWrap="anywhere">{business.name || 'Negocio local'}</Text>
       </Flex>}
       description={business.category ? `ESTACIÓN · ${sponsorCategories(business).join(' · ')}` : 'ESTACIÓN'}

@@ -6,6 +6,8 @@ Reglas de versiones y publicación: [VERSIONAMIENTO.md](VERSIONAMIENTO.md).
 
 ### Agregado
 
+- Cantón y distrito en los negocios del directorio. El mapa y la vista sencilla agrupan los comercios por zona.
+
 - Página pública «Qué es Ulà», con el origen del nombre y las formas de participar.
 
 - Exportación de comercios y categorías filtrados a CSV, PDF y Excel con columnas configurables.
