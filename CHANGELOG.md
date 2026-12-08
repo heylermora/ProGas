@@ -2,7 +2,7 @@
 
 Reglas de versiones y publicación: [VERSIONAMIENTO.md](VERSIONAMIENTO.md).
 
-## [1.4.0] — Pendiente de publicación
+## Cambios pendientes · Ulà
 
 ### Agregado
 
