@@ -402,7 +402,7 @@ function CategoryMap({ icons, categories, businesses, mobileSector, onSectorChan
   const visibleCount = categories.slice(mobileSector * CATEGORIES_PER_SECTOR, (mobileSector + 1) * CATEGORIES_PER_SECTOR).length;
   return (
     <>
-      <Text display={onBack ? 'none' : { base: 'block', md: 'none' }} position="absolute" top="20px" left="20px" right="20px" color="cyan.100" textAlign="center" fontWeight="800">Elija su próximo destino</Text>
+      <Text display={onBack ? 'none' : { base: 'block', md: 'none' }} position="absolute" top="20px" left="20px" right="20px" color="cyan.100" textAlign="center" fontWeight="800">Comercios y profesionales</Text>
       <FlightControls dropTargets={reorder ? {
         previous: mobileSector > 0 ? categoryKey(categories[mobileSector * CATEGORIES_PER_SECTOR - 1]) : undefined,
         next: mobileSector + 1 < sectorCount ? categoryKey(categories[(mobileSector + 1) * CATEGORIES_PER_SECTOR]) : undefined,
