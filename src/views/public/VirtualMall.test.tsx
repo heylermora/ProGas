@@ -219,3 +219,49 @@ it('previews a new station order and only publishes it when saved', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(MallOrderService.save).toHaveBeenCalledWith({ ['businesses:' + categoryId('sponsors', 'Restaurantes/Sodas')]: ['b', 'a'] }));
 });
+
+it('swaps only the source and destination categories when dropped on the next sector arrow', async () => {
+  (SponsorService.getAll as jest.Mock).mockResolvedValue(Array.from({ length: 9 }, (_, index) => ({
+    id: String(index), name: `Local ${index}`, category: `Categoría ${index + 1}`, active: true, logoUrl: '', links: [],
+  })));
+  render(<ChakraProvider theme={theme}><MemoryRouter><MallOrderEditor /></MemoryRouter></ChakraProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Entrar a Otros, 9 negocios' }));
+
+  const card = screen.getByRole('button', { name: 'Entrar a Categoría 1, 1 negocios' });
+  const next = screen.getByRole('button', { name: 'Sector: siguiente' });
+  const hitTest = document.elementFromPoint;
+  document.elementFromPoint = () => next;
+  try {
+    for (const [type, x] of [['pointerdown', 20], ['pointermove', 80], ['pointerup', 80]] as const) {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 100 });
+      Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 } });
+      fireEvent(card, event);
+    }
+  } finally {
+    document.elementFromPoint = hitTest;
+  }
+
+  const firstPage = screen.getAllByRole('button', { name: /^Entrar a Categoría / });
+  expect(firstPage[0].getAttribute('aria-label')).toBe('Entrar a Categoría 9, 1 negocios');
+  expect(firstPage[1].getAttribute('aria-label')).toBe('Entrar a Categoría 2, 1 negocios');
+  fireEvent.click(next);
+  expect(screen.getByRole('button', { name: 'Entrar a Categoría 1, 1 negocios' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(MallOrderService.save).toHaveBeenCalledTimes(1));
+});
+
+it('shows the same business zones in the editor and prevents swaps across zones', async () => {
+  (SponsorService.getAll as jest.Mock).mockResolvedValue([
+    { id: 'local1', name: 'Local Palmichal', canton: 'Acosta', district: 'Palmichal', category: 'Restaurantes/Sodas', active: true, logoUrl: '', links: [] },
+    { id: 'local2', name: 'Local Guaitil', canton: 'Acosta', district: 'Guaitil', category: 'Restaurantes/Sodas', active: true, logoUrl: '', links: [] },
+  ]);
+  render(<ChakraProvider theme={theme}><MemoryRouter><MallOrderEditor /></MemoryRouter></ChakraProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Entrar a Alimentos / Bebidas, 2 negocios' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar a Restaurantes/Sodas, 2 negocios' }));
+  expect(screen.getByRole('button', { name: 'Abrir ficha de Local Guaitil' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Abrir ficha de Local Palmichal' })).toBeNull();
+  const next = screen.getByRole('button', { name: 'Ruta: siguiente' });
+  expect(next.hasAttribute('data-mall-reorder-id')).toBe(false);
+  fireEvent.click(next);
+  expect(screen.getByRole('button', { name: 'Abrir ficha de Local Palmichal' })).toBeTruthy();
+});

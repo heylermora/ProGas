@@ -95,6 +95,8 @@ function Mall({ editing = false }: { editing?: boolean }) {
   const dirty = Object.keys(draft).length > 0;
   const displayOrder = { ...order, ...draft };
   const [saving, setSaving] = useState(false);
+  const savePending = useRef(false);
+  const draftRef = useRef<MallOrder>({});
   const toast = useToast();
   const loadOrder = useCallback(async () => {
     setOrderStatus('loading');
@@ -109,18 +111,23 @@ function Mall({ editing = false }: { editing?: boolean }) {
     return () => window.removeEventListener('beforeunload', guard);
   }, [dirty]);
   const changeOrder = editing && !saving && orderStatus === 'ready' ? (scope: string, items: string[]) => {
-    setDraft(previous => ({ ...previous, [scope]: items }));
+    if (savePending.current) return;
+    draftRef.current = { ...draftRef.current, [scope]: items };
+    setDraft(draftRef.current);
   } : undefined;
   const saveOrder = async () => {
-    if (!dirty || saving) return;
+    if (savePending.current || !Object.keys(draftRef.current).length) return;
+    const pendingDraft = draftRef.current;
+    savePending.current = true;
     setSaving(true);
     try {
-      await MallOrderService.save(draft);
-      setOrder(previous => ({ ...previous, ...draft }));
-      setDraft({});
+      await MallOrderService.save(pendingDraft);
+      setOrder(previous => ({ ...previous, ...pendingDraft }));
+      draftRef.current = {};
+      setDraft(draftRef.current);
       toast({ status: 'success', title: 'Orden publicado' });
     } catch { toast({ status: 'error', title: 'No se pudo guardar el orden' }); }
-    finally { setSaving(false); }
+    finally { savePending.current = false; setSaving(false); }
   };
   const { categories, businessSettings } = useCategories('sponsors');
   const [general, setGeneral] = useState('');
@@ -191,9 +198,8 @@ function Mall({ editing = false }: { editing?: boolean }) {
   const businessScope = 'businesses:' + categoryKey(shownCategory);
   const orderedBusinesses = applyMallOrder(activeBusinesses, displayOrder[businessScope], item => item.id);
   const categoryBusinesses = orderedBusinesses.filter(business => hasSponsorCategory(business, selectedCategory));
-  const reorderBusiness = useMallReorder(businessScope, categoryBusinesses.map(item => item.id), changeOrder);
   const linkedId = new URLSearchParams(location.search).get('business');
-  const zoneGroups = editing ? [{ zone: '', businesses: categoryBusinesses }] : groupBusinessesByZone(categoryBusinesses);
+  const zoneGroups = groupBusinessesByZone(categoryBusinesses);
   const sectors = zoneGroups.flatMap(({ zone, businesses }) =>
     Array.from({ length: Math.ceil(businesses.length / BUSINESSES_PER_SECTOR) }, (_, index) => ({
       zone, businesses: businesses.slice(index * BUSINESSES_PER_SECTOR, (index + 1) * BUSINESSES_PER_SECTOR),
@@ -202,7 +208,20 @@ function Mall({ editing = false }: { editing?: boolean }) {
   useEffect(() => { if (linkedSector >= 0) setBusinessSector(linkedSector); }, [linkedSector]);
   const selectedBusiness = categoryBusinesses.find((business) => business.id === selectedBusinessId);
   const businessSectorCount = Math.max(1, sectors.length);
-  const visibleSector = sectors[Math.min(businessSector, businessSectorCount - 1)];
+  const sectorIndex = Math.min(businessSector, businessSectorCount - 1);
+  const visibleSector = sectors[sectorIndex];
+  const zoneIds = zoneGroups.find(group => group.zone === visibleSector?.zone)?.businesses.map(item => item.id) || [];
+  const reorderBusiness = useMallReorder(businessScope + ':' + (visibleSector?.zone || ''), zoneIds, changeOrder && ((_, nextIds) => {
+    const zoneMembers = new Set(zoneIds);
+    let index = 0;
+    changeOrder(businessScope, categoryBusinesses.map(item => zoneMembers.has(item.id) ? nextIds[index++] : item.id));
+  }));
+  const previousSector = sectors[sectorIndex - 1];
+  const nextSector = sectors[sectorIndex + 1];
+  const businessDropTargets = changeOrder && visibleSector ? {
+    previous: previousSector?.zone === visibleSector.zone ? previousSector.businesses[previousSector.businesses.length - 1].id : undefined,
+    next: nextSector?.zone === visibleSector.zone ? nextSector.businesses[0].id : undefined,
+  } : undefined;
   const visibleBusinesses = visibleSector?.businesses || [];
   const arrivedBusiness = arrivedBusinessId === selectedBusinessId ? selectedBusiness : undefined;
   const selectedCategoryIndex = categories.indexOf(selectedCategory);
@@ -224,7 +243,8 @@ function Mall({ editing = false }: { editing?: boolean }) {
   };
   const returnToGalaxy = () => {
     const parentName = activeCategory ? group?.name || '' : '';
-    const sector = activeCategory && group ? Math.max(0, Math.floor(group.categories.indexOf(activeCategory) / CATEGORIES_PER_SECTOR)) : 0;
+    const parentIndex = !group ? 0 : activeCategory ? group.categories.indexOf(activeCategory) : settings.groups.indexOf(group);
+    const sector = Math.floor(Math.max(0, parentIndex) / CATEGORIES_PER_SECTOR);
     openGeneral(parentName); setMobileSector(sector);
   };
   const toggleView = () => {
@@ -267,7 +287,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
         <AppModal title="Cómo ordenar el mapa" isOpen={showOrderHelp} onClose={() => setShowOrderHelp(false)}>
           <Stack spacing={3}>
             <Text>Arrastrá una tarjeta sobre otra para intercambiar sus posiciones. En celular, acercá el dedo al borde de la pantalla para desplazarte.</Text>
-            <Text>Si soltás una tarjeta sobre una flecha, se intercambia con la tarjeta del sector vecino más cercana. Con teclado, usá Alt y las flechas.</Text>
+            <Text>Si la flecha se resalta al arrastrar, soltá la tarjeta para intercambiarla con la del borde del sector vecino. Con teclado, usá Alt y las flechas.</Text>
             <Text>Presioná Guardar para publicar el orden. Los negocios se ordenan dentro de su zona.</Text>
           </Stack>
         </AppModal>
@@ -315,7 +335,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
                 {!selectedCategory ? (
                   <CategoryMap reorder={changeOrder ? reorderCategory : undefined} categoryKey={mapCategoryKey} icons={icons} categories={mapCategories} onBack={group ? returnToGalaxy : undefined} businesses={group ? activeBusinesses : activeBusinesses.flatMap(business => settings.groups.filter(item => sponsorCategories(business).some(category => item.categories.includes(category))).map(item => ({ ...business, category: item.name, categories: [item.name] })))} mobileSector={mobileSector} onSectorChange={setMobileSector} onSelect={enterCategory} />
                 ) : (
-                  <BusinessMap zone={visibleSector?.zone} reorder={changeOrder ? reorderBusiness : undefined} orderedIds={categoryBusinesses.map(item => item.id)} businesses={visibleBusinesses} totalBusinesses={categoryBusinesses.length} category={selectedCategory} categoryIcon={categoryIcon} selectedId={selectedBusinessId} visitedIds={visitedBusinessIds} sector={businessSector} sectorCount={businessSectorCount} onSectorChange={changeBusinessSector} onSelect={selectBusiness} />
+                  <BusinessMap zone={visibleSector?.zone} reorder={changeOrder ? reorderBusiness : undefined} dropTargets={businessDropTargets} businesses={visibleBusinesses} totalBusinesses={categoryBusinesses.length} category={selectedCategory} categoryIcon={categoryIcon} selectedId={selectedBusinessId} visitedIds={visitedBusinessIds} sector={sectorIndex} sectorCount={businessSectorCount} onSectorChange={changeBusinessSector} onSelect={selectBusiness} />
                 )}
                 <Astronaut hasBackControl={Boolean(group)} selectedCategory={selectedCategory} selectedCategoryIndex={selectedCategoryIndex} selectedBusiness={selectedBusiness} businesses={visibleBusinesses} travelling={Boolean(selectedBusiness && !arrivedBusiness)} />
               </Box>
@@ -440,7 +460,7 @@ function CategoryMap({ icons, categories, businesses, mobileSector, onSectorChan
   );
 }
 
-function BusinessMap({ zone, businesses, totalBusinesses, category, categoryIcon, selectedId, visitedIds, sector, sectorCount, onSectorChange, onSelect, reorder, orderedIds }: { zone?: string; orderedIds: string[]; reorder?: (id: string) => React.ButtonHTMLAttributes<HTMLButtonElement>; businesses: SponsorItem[]; totalBusinesses: number; category: string; categoryIcon: string; selectedId?: string; visitedIds: string[]; sector: number; sectorCount: number; onSectorChange: (sector: number) => void; onSelect: (id: string, trigger: HTMLButtonElement) => void }) {
+function BusinessMap({ zone, businesses, totalBusinesses, category, categoryIcon, selectedId, visitedIds, sector, sectorCount, onSectorChange, onSelect, reorder, dropTargets }: { zone?: string; dropTargets?: { previous?: string; next?: string }; reorder?: (id: string) => React.ButtonHTMLAttributes<HTMLButtonElement>; businesses: SponsorItem[]; totalBusinesses: number; category: string; categoryIcon: string; selectedId?: string; visitedIds: string[]; sector: number; sectorCount: number; onSectorChange: (sector: number) => void; onSelect: (id: string, trigger: HTMLButtonElement) => void }) {
   return (
     <>
       <Stack position="absolute" top="12px" left="16px" right="16px" align="flex-start" spacing="10px" zIndex={6}>
@@ -452,10 +472,7 @@ function BusinessMap({ zone, businesses, totalBusinesses, category, categoryIcon
       <Stack display={{ base: 'none', md: 'flex' }} position="absolute" left="50%" top="46%" transform="translate(-50%, -50%)" w="140px" align="center" textAlign="center" color="yellow.100" pointerEvents="none">
         <Text fontSize="38px">{categoryIcon}</Text><Text fontWeight="900" fontSize="sm">{category}</Text>
       </Stack>
-      <FlightControls dropTargets={reorder ? {
-        previous: orderedIds[sector * BUSINESSES_PER_SECTOR - 1],
-        next: orderedIds[(sector + 1) * BUSINESSES_PER_SECTOR],
-      } : undefined} sector={sector} sectorCount={sectorCount} label="Ruta" onPrevious={() => onSectorChange(sector - 1)} onNext={() => onSectorChange(sector + 1)} />
+      <FlightControls dropTargets={dropTargets} sector={sector} sectorCount={sectorCount} label="Ruta" onPrevious={() => onSectorChange(sector - 1)} onNext={() => onSectorChange(sector + 1)} />
       <Box display={{ base: 'grid', md: 'contents' }} position={{ base: 'absolute', md: 'static' }} top="112px" bottom="132px" left="16px" right="16px" gridTemplateColumns="repeat(2, minmax(0, 1fr))" gridTemplateRows={`repeat(${Math.max(1, Math.ceil(businesses.length / 2))}, minmax(0, 1fr))`} columnGap="44px" rowGap="24px" alignItems="center">
         {businesses.map((business, index) => {
           const [left, top] = businessPosition(index, businesses.length);
