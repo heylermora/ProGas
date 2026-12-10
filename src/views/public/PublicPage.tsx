@@ -18,8 +18,8 @@ export function PublicPage({ title, description, maxW = '1200px', onBack, backLa
   const bg = useColorModeValue('gray.50', 'navy.900');
 
   return (
-    <Box bg={bg} minH={embedded ? undefined : "100vh"} py={{ base: '20px', md: '32px' }}>
-      <Container maxW={maxW} px={{ base: '16px', sm: '20px', lg: '24px' }}>
+    <Box bg={bg} minH={embedded ? undefined : "100vh"} py={embedded ? { base: 0, md: 4 } : { base: '20px', md: '32px' }}>
+      <Container maxW={maxW} px={embedded ? { base: 0, md: 4 } : { base: '16px', sm: '20px', lg: '24px' }}>
         {(!embedded || onBack) && <PublicHeader onBack={onBack} backLabel={backLabel} />}
         {(title || description) && (
           <Stack spacing={{ base: '8px', md: '10px' }} mb={{ base: '20px', md: '28px' }}>

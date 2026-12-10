@@ -29,7 +29,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 MdChevronLeft,
 MdChevronRight,
-MdMap, MdMyLocation, MdDragIndicator,
+MdMap, MdMyLocation, MdDragIndicator, MdHelpOutline,
 MdPlayArrow,
 MdStorefront,
 MdViewList
@@ -140,6 +140,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
   const [simpleView, setSimpleView] = useState(() => !editing && typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   const [simpleCategory, setSimpleCategory] = useState('');
   const [simpleSearch, setSimpleSearch] = useState('');
+  const [showOrderHelp, setShowOrderHelp] = useState(false);
   const travelTimer = useRef<ReturnType<typeof setTimeout>>();
   const panelBg = useColorModeValue('white', 'navy.800');
 
@@ -252,15 +253,27 @@ function Mall({ editing = false }: { editing?: boolean }) {
   return (
     <PublicPage maxW="1280px" embedded={editing} onBack={group ? returnToGalaxy : undefined}
       backLabel={group ? activeCategory ? 'Volver a categorías específicas' : 'Volver a categorías generales' : undefined}>
-      {editing && <Flex gap={3} align="center" flexWrap="wrap" mb={4}>
+      {editing && <Stack spacing={2} mb={{ base: 2, md: 4 }}>
         <Prompt when={dirty} message="Tenés cambios sin guardar. ¿Querés salir?" />
-        <Button as={Link} to="/admin/sponsor/index" variant="outline">Patrocinadores</Button>
-        <Text flex="1" minW="180px">Mantené presionada una tarjeta y arrastrala sobre otra para cambiar su posición. También podés usar Alt y las flechas. Para cambiar de sector, arrastrá sobre una flecha del mapa. Al guardar, el orden se aplica entre negocios de una misma zona.</Text>
+        <Flex gap={2} align="center">
+          <Button as={Link} to="/admin/sponsor/index" variant="ghost" leftIcon={<MdChevronLeft />}
+            aria-label="Volver a Patrocinadores" size="sm" minH="44px">Volver</Button>
+          <Flex align="center" gap={2} ml="auto">
+            <IconButton aria-label="Ayuda para ordenar" icon={<MdHelpOutline />} variant="ghost" minW="44px" minH="44px" onClick={() => setShowOrderHelp(true)} />
+            <Button colorScheme="brand" minH="44px" onClick={saveOrder} isLoading={saving} isDisabled={!dirty || orderStatus !== 'ready'}>Guardar</Button>
+          </Flex>
+        </Flex>
         {orderStatus === 'error' && <Button onClick={loadOrder}>Reintentar carga del orden</Button>}
-        <Button colorScheme="brand" onClick={saveOrder} isLoading={saving} isDisabled={!dirty || orderStatus !== 'ready'}>Guardar</Button>
-      </Flex>}
+        <AppModal title="Cómo ordenar el mapa" isOpen={showOrderHelp} onClose={() => setShowOrderHelp(false)}>
+          <Stack spacing={3}>
+            <Text>Arrastrá una tarjeta sobre otra para cambiar su posición. En celular, acercá el dedo al borde de la pantalla para desplazarte.</Text>
+            <Text>Para mover una tarjeta a otro sector, soltala sobre la flecha correspondiente. Con teclado, usá Alt y las flechas.</Text>
+            <Text>Presioná Guardar para publicar el orden. Los negocios se ordenan dentro de su zona.</Text>
+          </Stack>
+        </AppModal>
+      </Stack>}
       <Stack spacing={{ base: '10px', md: '18px' }}>
-        <Box borderRadius={{ base: '24px', md: '34px' }} overflow="hidden" p={{ base: '14px', md: '22px' }} bgGradient="linear(135deg, #0B1437 0%, #27188F 62%, #422AFB 100%)" color="white" position="relative">
+        <Box display={editing ? { base: 'none', md: 'block' } : undefined} borderRadius={{ base: '24px', md: '34px' }} overflow="hidden" p={{ base: '14px', md: '22px' }} bgGradient="linear(135deg, #0B1437 0%, #27188F 62%, #422AFB 100%)" color="white" position="relative">
           <Box position="absolute" right="-25px" top="-60px" fontSize={{ base: '140px', md: '190px' }} opacity=".11">🕹️</Box>
           <Flex position="relative" align={{ base: 'flex-start', md: 'center' }} justify="space-between" gap={{ base: '8px', md: '14px' }} direction={{ base: 'column', md: 'row' }}>
           <Stack spacing={{ base: '4px', md: '6px' }} maxW="760px" minW="0">
