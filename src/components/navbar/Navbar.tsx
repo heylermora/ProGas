@@ -17,7 +17,7 @@ export default function AdminNavbar(props: {
 	let navbarFilter = 'none';
 	let navbarBackdrop = 'blur(20px)';
 	let navbarShadow = 'none';
-	let navbarBg = useColorModeValue('rgba(255, 255, 255, 0.86)', 'rgba(11,20,55,0.78)');
+	let navbarBg = useColorModeValue('white', 'navy.900');
 	let navbarBorder = useColorModeValue('rgba(226,232,240,0.9)', 'rgba(255,255,255,0.12)');
 	let secondaryMargin = '0px';
 	let paddingX = '15px';
@@ -25,6 +25,7 @@ export default function AdminNavbar(props: {
 	return (
 		<Box
 			position={navbarPosition}
+			zIndex="sticky"
 			boxShadow={navbarShadow}
 			bg={navbarBg}
 			borderColor={navbarBorder}

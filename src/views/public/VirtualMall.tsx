@@ -255,7 +255,7 @@ function Mall({ editing = false }: { editing?: boolean }) {
       {editing && <Flex gap={3} align="center" flexWrap="wrap" mb={4}>
         <Prompt when={dirty} message="Tenés cambios sin guardar. ¿Querés salir?" />
         <Button as={Link} to="/admin/sponsor/index" variant="outline">Patrocinadores</Button>
-        <Text flex="1" minW="180px">Arrastrá las estaciones o usá Alt y las flechas. Para cambiar de sector, arrastrá sobre una flecha del mapa. Al guardar, el orden se aplica entre negocios de una misma zona.</Text>
+        <Text flex="1" minW="180px">Mantené presionada una tarjeta y arrastrala sobre otra para cambiar su posición. También podés usar Alt y las flechas. Para cambiar de sector, arrastrá sobre una flecha del mapa. Al guardar, el orden se aplica entre negocios de una misma zona.</Text>
         {orderStatus === 'error' && <Button onClick={loadOrder}>Reintentar carga del orden</Button>}
         <Button colorScheme="brand" onClick={saveOrder} isLoading={saving} isDisabled={!dirty || orderStatus !== 'ready'}>Guardar</Button>
       </Flex>}
@@ -286,7 +286,11 @@ function Mall({ editing = false }: { editing?: boolean }) {
             </Stack>
           )}
 
-          <Box role="region" aria-label={selectedCategory ? 'Mapa de comercios' : 'Mapa de categorías'} position="relative" minH={{ base: selectedCategory ? '800px' : `${categoryMapHeight}px`, md: '640px' }} borderRadius={{ base: '18px', md: '26px' }} overflow="hidden" bg="radial-gradient(circle at 50% 46%, #4338CA 0%, #1E1B4B 38%, #070B1F 78%)" _before={{ content: '""', position: 'absolute', inset: 0, opacity: .75, bgImage: 'radial-gradient(circle at 12% 20%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 35%, #fff 0 1px, transparent 2px), radial-gradient(circle at 42% 88%, #fff 0 1.5px, transparent 2.5px)', bgSize: '42px 42px, 58px 58px, 73px 73px' }}>
+          <Box role="region" aria-label={selectedCategory ? 'Mapa de comercios' : 'Mapa de categorías'} position="relative" isolation="isolate"
+            sx={{
+              '& [data-mall-dragging]': { translate: 'var(--mall-drag-offset)', pointerEvents: 'none', zIndex: 10, opacity: 0.92, userSelect: 'none', boxShadow: '0 12px 28px rgba(11,20,55,.65)' },
+              '& [data-mall-drop-target]': { outline: '3px solid', outlineColor: 'cyan.200', outlineOffset: '3px' },
+            }} minH={{ base: selectedCategory ? '800px' : `${categoryMapHeight}px`, md: '640px' }} borderRadius={{ base: '18px', md: '26px' }} overflow="hidden" bg="radial-gradient(circle at 50% 46%, #4338CA 0%, #1E1B4B 38%, #070B1F 78%)" _before={{ content: '""', position: 'absolute', inset: 0, opacity: .75, bgImage: 'radial-gradient(circle at 12% 20%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 35%, #fff 0 1px, transparent 2px), radial-gradient(circle at 42% 88%, #fff 0 1.5px, transparent 2.5px)', bgSize: '42px 42px, 58px 58px, 73px 73px' }}>
             <Box display={{ base: 'block', md: 'none' }} position="absolute" top="120px" bottom="132px" left="50%" borderLeft="1px dashed" borderColor="cyan.300" opacity=".4" pointerEvents="none" />
             <Box position="absolute" inset="8%" border="1px dashed" borderColor="cyan.200" borderRadius="45%" opacity=".24" />
             <Box position="absolute" inset="21%" border="1px dashed" borderColor="purple.200" borderRadius="44%" opacity=".2" />
