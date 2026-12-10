@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { moveMallItem } from 'services/MallOrderService';
 
 type Drag = {
@@ -34,15 +34,51 @@ export default function useMallReorder(scope: string, items: string[], onChange?
   const start = useRef<Drag>();
   const suppressClick = useRef<'pointer' | 'touch'>();
   const enabled = Boolean(onChange);
+  const positions = useRef<Map<HTMLElement, DOMRect>>();
+  const animations = useRef(new Map<HTMLElement, Animation>());
+
+  useLayoutEffect(() => {
+    const previous = positions.current;
+    positions.current = undefined;
+    if (!previous || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const running = animations.current;
+    for (const [card, startRect] of previous) {
+      running.get(card)?.cancel();
+      const endRect = card.getBoundingClientRect();
+      if (!endRect.width || !endRect.height || !card.animate) continue;
+      const x = startRect.left - endRect.left;
+      const y = startRect.top - endRect.top;
+      if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
+      const animation = card.animate([
+        { translate: `${x}px ${y}px` },
+        { translate: '0px 0px' },
+      ], { duration: 170, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      running.set(card, animation);
+      const forget = () => { if (running.get(card) === animation) running.delete(card); };
+      animation.onfinish = forget;
+      animation.oncancel = forget;
+    }
+  });
 
   useEffect(() => () => {
     clearDrag(start.current);
     start.current = undefined;
+    positions.current = undefined;
+    animations.current.forEach(animation => animation.cancel());
+    animations.current.clear();
   }, [scope, enabled]);
 
-  const commit = (id: string, target: string) => {
+  const commit = (id: string, target: string, source: HTMLButtonElement, releaseRect?: DOMRect) => {
     const next = moveMallItem(items, id, target);
-    if (next !== items) onChange?.(scope, next);
+    if (next === items || !onChange) return;
+    const map = source.closest('[role="region"]') || source.parentElement;
+    const snapshot = new Map<HTMLElement, DOMRect>();
+    map?.querySelectorAll<HTMLElement>('button[data-mall-reorder-id][aria-keyshortcuts]').forEach(card => {
+      const rect = card === source && releaseRect ? releaseRect : card.getBoundingClientRect();
+      if (rect.width && rect.height) snapshot.set(card, rect);
+    });
+    positions.current = snapshot;
+    onChange(scope, next);
   };
 
   function updateDrag(drag: Drag, x: number, y: number) {
@@ -82,11 +118,12 @@ export default function useMallReorder(scope: string, items: string[], onChange?
     const moved = drag.card.dataset.mallDragging === 'true';
     if (moved && release) updateDrag(drag, release.x, release.y);
     const target = drag.target?.dataset.mallReorderId;
+    const releaseRect = target ? drag.card.getBoundingClientRect() : undefined;
     clearDrag(drag);
     start.current = undefined;
     if (moved && release) {
       suppressClick.current = drag.touch ? 'touch' : 'pointer';
-      if (target) commit(drag.id, target);
+      if (target) commit(drag.id, target, drag.card, releaseRect);
     }
   }
 
@@ -96,6 +133,7 @@ export default function useMallReorder(scope: string, items: string[], onChange?
     onPointerDown: event => {
       if (event.button !== 0 || !event.isPrimary || start.current) return;
       suppressClick.current = undefined;
+      animations.current.get(event.currentTarget)?.cancel();
       const touch = event.pointerType === 'touch';
       const scrollHost = touch ? scrollContainer(event.currentTarget) : null;
       start.current = {
@@ -128,7 +166,7 @@ export default function useMallReorder(scope: string, items: string[], onChange?
       if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
       event.preventDefault();
       const target = items[items.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1)];
-      if (target) commit(id, target);
+      if (target) commit(id, target, event.currentTarget);
     },
   } : {};
 }
