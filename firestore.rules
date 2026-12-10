@@ -38,6 +38,67 @@ service cloud.firestore {
         && request.resource.data.name.trim().size() > 0;
       allow delete: if hasRole('admin');
     }
+    match /SponsorCharges/{chargeId} {
+      function validDate(value) { return value is string && value.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$'); }
+      allow read: if hasRole('admin');
+      allow create: if hasRole('admin')
+        && request.resource.data.keys().hasOnly(['sponsorId', 'sponsorName', 'cycle', 'amountCents',
+          'periodStart', 'periodEnd', 'status', 'createdAt'])
+        && request.resource.data.sponsorId is string
+        && chargeId == request.resource.data.sponsorId + '_' + request.resource.data.periodStart
+        && get(/databases/$(database)/documents/Sponsors/$(request.resource.data.sponsorId)).data.name == request.resource.data.sponsorName
+        && request.resource.data.sponsorName is string && request.resource.data.sponsorName.trim().size() > 0
+        && request.resource.data.cycle in ['monthly', 'yearly']
+        && request.resource.data.amountCents is int
+        && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 99999999999
+        && validDate(request.resource.data.periodStart) && validDate(request.resource.data.periodEnd)
+        && request.resource.data.periodEnd > request.resource.data.periodStart
+        && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
+      allow update: if hasRole('admin') && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paidOn', 'method', 'reference', 'recordedAt'])
+        && request.resource.data.status == 'paid' && validDate(request.resource.data.paidOn)
+        && request.resource.data.method in ['SINPE Móvil', 'Transferencia', 'Efectivo', 'Otro']
+        && request.resource.data.reference is string && request.resource.data.reference.size() <= 120
+        && request.resource.data.recordedAt == request.time;
+    }
+    match /PromotionRequests/{documentId} {
+      function isSponsorDraft(sponsor) {
+        let social = sponsor.socialLinks;
+        return sponsor.keys().hasOnly(['name', 'category', 'categories', 'categoryId', 'categoryIds',
+          'active', 'order', 'logoUrl', 'videoUrl', 'links', 'socialLinks', 'description', 'coordinates', 'mapsUrl',
+          'wazeUrl', 'directions', 'canton', 'district'])
+          && sponsor.name is string && sponsor.name.trim().size() > 0 && sponsor.name.size() <= 200
+          && sponsor.canton is string && sponsor.canton.trim().size() > 0 && sponsor.canton.size() <= 100
+          && sponsor.district is string && sponsor.district.trim().size() > 0 && sponsor.district.size() <= 100
+          && sponsor.category is string && sponsor.category.size() <= 200
+          && sponsor.get('categories', []) is list && sponsor.get('categories', []).size() <= 100
+          && sponsor.get('categoryId', '') == '' && sponsor.get('categoryIds', []) == []
+          && sponsor.active == true && sponsor.order == 1 && sponsor.links == []
+          && sponsor.logoUrl is string && sponsor.logoUrl.size() <= 415000
+          && (sponsor.logoUrl == '' || sponsor.logoUrl.matches('^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$'))
+          && sponsor.videoUrl is string && sponsor.videoUrl.size() <= 2048
+          && sponsor.description is string && sponsor.description.size() <= 4000
+          && sponsor.coordinates is string && sponsor.coordinates.size() <= 128
+          && sponsor.mapsUrl is string && sponsor.mapsUrl.size() <= 2048
+          && sponsor.wazeUrl is string && sponsor.wazeUrl.size() <= 2048
+          && sponsor.directions is string && sponsor.directions.size() <= 4000
+          && social is map && social.keys().hasOnly(['whatsapp', 'facebook', 'instagram', 'tiktok', 'website', 'email'])
+          && social.get('whatsapp', '') is string && social.get('whatsapp', '').size() <= 2048
+          && social.get('facebook', '') is string && social.get('facebook', '').size() <= 2048
+          && social.get('instagram', '') is string && social.get('instagram', '').size() <= 2048
+          && social.get('tiktok', '') is string && social.get('tiktok', '').size() <= 2048
+          && social.get('website', '') is string && social.get('website', '').size() <= 2048
+          && social.get('email', '') is string && social.get('email', '').size() <= 254;
+      }
+      allow create: if request.resource.data.keys().hasOnly(['sponsor', 'contactPhone', 'status', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.contactPhone is string
+        && request.resource.data.contactPhone.matches('^[0-9]{8}$')
+        && request.resource.data.sponsor is map
+        && isSponsorDraft(request.resource.data.sponsor);
+      allow read, update: if hasRole('admin');
+    }
     match /CategorySettings/{documentId} {
       allow read: if true;
       allow write: if hasRole('admin');

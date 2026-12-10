@@ -22,11 +22,14 @@
     "axios": "^1.4.0",
     "cors": "^2.8.5",
     "emoji-picker-react": "^4.22.3",
+    "exceljs": "^4.4.0",
     "firebase": "^11.1.0",
     "formik": "^2.4.3",
     "framer-motion": "^4.1.17",
     "http-proxy-middleware": "^2.0.6",
     "js-cookie": "^3.0.5",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "react": "^17.0.2",
     "react-apexcharts": "^1.4.0",
     "react-calendar": "^3.7.0",
@@ -47,6 +50,8 @@
     "web-vitals": "^1.1.2"
   },
   "scripts": {
+    "check:version": "node scripts/check-version.cjs",
+    "test:version": "node --test scripts/check-version.test.cjs",
     "start": "react-scripts start",
     "build": "react-scripts build",
     "postbuild": "node scripts/build-seo.cjs",
