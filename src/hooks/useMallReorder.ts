@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { moveMallItem } from 'services/MallOrderService';
+import { swapMallItems } from 'services/MallOrderService';
 
 type Drag = {
   id: string;
@@ -69,11 +69,12 @@ export default function useMallReorder(scope: string, items: string[], onChange?
   }, [scope, enabled]);
 
   const commit = (id: string, target: string, source: HTMLButtonElement, releaseRect?: DOMRect) => {
-    const next = moveMallItem(items, id, target);
+    const next = swapMallItems(items, id, target);
     if (next === items || !onChange) return;
     const map = source.closest('[role="region"]') || source.parentElement;
     const snapshot = new Map<HTMLElement, DOMRect>();
     map?.querySelectorAll<HTMLElement>('button[data-mall-reorder-id][aria-keyshortcuts]').forEach(card => {
+      if (card !== source && card.dataset.mallReorderId !== target) return;
       const rect = card === source && releaseRect ? releaseRect : card.getBoundingClientRect();
       if (rect.width && rect.height) snapshot.set(card, rect);
     });

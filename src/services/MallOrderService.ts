@@ -14,9 +14,12 @@ export function applyMallOrder<T>(items: T[], order: string[] = [], id: (item: T
   return [...items].sort((a, b) => (positions.get(id(a)) ?? order.length) - (positions.get(id(b)) ?? order.length));
 }
 
-export function moveMallItem(items: string[], source: string, target: string): string[] {
-  if (source === target || !items.includes(source) || !items.includes(target)) return items;
-  const next = items.filter(item => item !== source);
-  next.splice(items.indexOf(target), 0, source);
+export function swapMallItems(items: string[], source: string, target: string): string[] {
+  const sourceIndex = items.indexOf(source);
+  const targetIndex = items.indexOf(target);
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return items;
+  const next = [...items];
+  next[sourceIndex] = target;
+  next[targetIndex] = source;
   return next;
 }

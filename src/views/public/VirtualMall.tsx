@@ -266,8 +266,8 @@ function Mall({ editing = false }: { editing?: boolean }) {
         {orderStatus === 'error' && <Button onClick={loadOrder}>Reintentar carga del orden</Button>}
         <AppModal title="Cómo ordenar el mapa" isOpen={showOrderHelp} onClose={() => setShowOrderHelp(false)}>
           <Stack spacing={3}>
-            <Text>Arrastrá una tarjeta sobre otra para cambiar su posición. En celular, acercá el dedo al borde de la pantalla para desplazarte.</Text>
-            <Text>Para mover una tarjeta a otro sector, soltala sobre la flecha correspondiente. Con teclado, usá Alt y las flechas.</Text>
+            <Text>Arrastrá una tarjeta sobre otra para intercambiar sus posiciones. En celular, acercá el dedo al borde de la pantalla para desplazarte.</Text>
+            <Text>Si soltás una tarjeta sobre una flecha, se intercambia con la tarjeta del sector vecino más cercana. Con teclado, usá Alt y las flechas.</Text>
             <Text>Presioná Guardar para publicar el orden. Los negocios se ordenan dentro de su zona.</Text>
           </Stack>
         </AppModal>
@@ -400,12 +400,12 @@ function SimpleMall({ categories, businesses, selectedCategory, onCategory, sear
 function FlightControls({ sector, sectorCount, onPrevious, onNext, label, mobileOnly = false, dropTargets }: { dropTargets?: { previous?: string; next?: string }; sector: number; sectorCount: number; onPrevious: () => void; onNext: () => void; label: string; mobileOnly?: boolean }) {
   return (
     <Flex as="nav" aria-label={label} display={mobileOnly ? { base: 'flex', md: 'none' } : 'flex'} position="absolute" bottom="12px" left="12px" right="12px" h="84px" align="center" justify="space-between" gap="8px" px={{ base: '10px', md: '20px' }} borderRadius="20px" bg="linear-gradient(180deg, #162642, #080E26)" border="1px solid" borderColor="cyan.300" boxShadow="inset 0 2px 0 rgba(103,232,249,.25), 0 0 18px rgba(34,211,238,.12)" zIndex={6}>
-      <IconButton data-mall-reorder-id={dropTargets?.previous} title={dropTargets?.previous ? "Soltá para mover al sector anterior" : undefined} aria-label={`${label}: anterior`} icon={<Icon as={MdChevronLeft} boxSize="30px" />} onClick={onPrevious} isDisabled={sectorCount <= 1} flexShrink={0} w="52px" h="52px" borderRadius="full" bg="#0B1630" color="cyan.200" border="2px solid" borderColor="cyan.400" boxShadow="inset 0 -5px 0 rgba(0,0,0,.5), 0 0 12px rgba(34,211,238,.18)" _hover={{ bg: 'cyan.900' }} _focusVisible={{ outline: '3px solid white', outlineOffset: '3px' }} />
+      <IconButton data-mall-reorder-id={dropTargets?.previous} title={dropTargets?.previous ? "Soltá para intercambiar con la última tarjeta del sector anterior" : undefined} aria-label={`${label}: anterior`} icon={<Icon as={MdChevronLeft} boxSize="30px" />} onClick={onPrevious} isDisabled={sectorCount <= 1} flexShrink={0} w="52px" h="52px" borderRadius="full" bg="#0B1630" color="cyan.200" border="2px solid" borderColor="cyan.400" boxShadow="inset 0 -5px 0 rgba(0,0,0,.5), 0 0 12px rgba(34,211,238,.18)" _hover={{ bg: 'cyan.900' }} _focusVisible={{ outline: '3px solid white', outlineOffset: '3px' }} />
       <Stack spacing="1px" align="center" minW={0} textAlign="center" flex="1" role="status" aria-live="polite">
         <Text color="cyan.200" fontSize="9px" letterSpacing=".08em" fontWeight="900" whiteSpace="nowrap">CABINA DE MANDO</Text>
         <Text color="white" fontSize="sm" fontWeight="800">{label} {sector + 1} / {sectorCount}</Text>
       </Stack>
-      <IconButton data-mall-reorder-id={dropTargets?.next} title={dropTargets?.next ? "Soltá para mover al sector siguiente" : undefined} aria-label={`${label}: siguiente`} icon={<Icon as={MdChevronRight} boxSize="30px" />} onClick={onNext} isDisabled={sectorCount <= 1} flexShrink={0} w="52px" h="52px" borderRadius="full" bg="#0B1630" color="cyan.200" border="2px solid" borderColor="cyan.400" boxShadow="inset 0 -5px 0 rgba(0,0,0,.5), 0 0 12px rgba(34,211,238,.18)" _hover={{ bg: 'cyan.900' }} _focusVisible={{ outline: '3px solid white', outlineOffset: '3px' }} />
+      <IconButton data-mall-reorder-id={dropTargets?.next} title={dropTargets?.next ? "Soltá para intercambiar con la primera tarjeta del sector siguiente" : undefined} aria-label={`${label}: siguiente`} icon={<Icon as={MdChevronRight} boxSize="30px" />} onClick={onNext} isDisabled={sectorCount <= 1} flexShrink={0} w="52px" h="52px" borderRadius="full" bg="#0B1630" color="cyan.200" border="2px solid" borderColor="cyan.400" boxShadow="inset 0 -5px 0 rgba(0,0,0,.5), 0 0 12px rgba(34,211,238,.18)" _hover={{ bg: 'cyan.900' }} _focusVisible={{ outline: '3px solid white', outlineOffset: '3px' }} />
     </Flex>
   );
 }

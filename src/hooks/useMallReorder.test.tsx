@@ -5,8 +5,8 @@ it('moves the card with the pointer, marks the destination and drops without ope
   const change = jest.fn();
   const open = jest.fn();
   function Cards() {
-    const reorder = useMallReorder('generals', ['one', 'two'], change);
-    return <><button {...reorder('one')} onClick={open}>Uno</button><button {...reorder('two')}>Dos</button></>;
+    const reorder = useMallReorder('generals', ['one', 'middle', 'two'], change);
+    return <><button {...reorder('one')} onClick={open}>Uno</button><button {...reorder('middle')}>En medio</button><button {...reorder('two')}>Dos</button></>;
   }
 
   render(<Cards />);
@@ -27,7 +27,7 @@ it('moves the card with the pointer, marks the destination and drops without ope
     expect(target.getAttribute('data-mall-drop-target')).toBe('true');
     pointer('pointerup', 45, 65);
     fireEvent.click(card, { detail: 1 });
-    expect(change).toHaveBeenCalledWith('generals', ['two', 'one']);
+    expect(change).toHaveBeenCalledWith('generals', ['two', 'middle', 'one']);
     expect(open).not.toHaveBeenCalled();
     expect(card.style.getPropertyValue('--mall-drag-offset')).toBe('');
     expect(target.hasAttribute('data-mall-drop-target')).toBe(false);
